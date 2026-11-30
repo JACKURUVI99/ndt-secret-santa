@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>NDT's Secret Santa</title>
+<!-- Original Agota Christmas stylesheet (fonts + letter/envelope styles), localized -->
+<link rel="stylesheet" href="assets/site.css"/>
+<style>
+  /* Fonts (self-hosted): Amatic SC for titles, Covered By Your Grace for the letter */
+  @font-face { font-family: 'Amatic SC'; src: url('assets/AmaticSC-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+  @font-face { font-family: 'Amatic SC'; src: url('assets/AmaticSC-700.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+  @font-face { font-family: 'Covered By Your Grace'; src: url('assets/CoveredByYourGrace-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+
+  body { -webkit-font-smoothing: antialiased; overflow: hidden; }
+
+  /* Everything on the letter in Covered By Your Grace */
+  .header5_form-item, .header5_form-item .form_label, .header5_form-item .form_input,
+  .header5_form-item .form_input::placeholder, .header5_form-item .form_checkbox-label,
+  .header5_form-item .button.is-form {
+    font-family: 'Covered By Your Grace', cursive !important; font-weight: 400 !important; letter-spacing: .02em;
+  }
+  .header5_form-item .form_label { font-size: 1.15rem; color: #1b1b1b; }
+  .header5_form-item .form_input { font-size: 1.2rem; color: #1b1b1b; }
+  .header5_form-item .form_checkbox-label { font-size: 1.05rem; }
+  .header5_form-item .button.is-form { font-size: 1.2rem; padding: .35rem 1.6rem; }
+  .hide { display: none !important; }
+  svg { width: 100%; height: 100%; }
+
+  /* Film-grain noise, same as original */
+  .noise-wrapper { position: fixed; inset: 0; pointer-events: none; z-index: 99; opacity: .5; }
+  .noise { width: 100%; height: 100%; position: fixed; left: 0; top: 0; pointer-events: none; z-index: 1; }
+  .noise:after {
+    content: ""; width: calc(100% + 20rem); height: calc(100% + 20rem);
+    background-image: url("assets/noise.png"); background-position: 50%;
+    position: absolute; left: -10rem; top: -10rem; will-change: transform;
+    animation: noise 1s steps(2) infinite;
+  }
+  @keyframes noise {
+    0% { transform: translate3d(0, 9rem, 0) } 10% { transform: translate3d(-1rem, -4rem, 0) }
+    20% { transform: translate3d(-8rem, 2rem, 0) } 30% { transform: translate3d(9rem, -9rem, 0) }
+    40% { transform: translate3d(-2rem, 7rem, 0) } 50% { transform: translate3d(-9rem, -4rem, 0) }
+    60% { transform: translate3d(2rem, 6rem, 0) } 70% { transform: translate3d(7rem, -8rem, 0) }
+    80% { transform: translate3d(-9rem, 1rem, 0) } 90% { transform: translate3d(6rem, -5rem, 0) }
+    to { transform: translate3d(-7rem, 0, 0) }
+  }
+
+  /* Pale mint paper background = final frame of the original scroll sequence */
+  .ndt-bg { position: fixed; inset: 0; background: #f1fdf3 url("assets/bg-images-v2.webp") center / cover no-repeat; z-index: 0; }
+  @media (max-width: 767px) { .ndt-bg { background-image: url("assets/bg-mobile.webp"); } }
+  .header5_video-wrapper.snow-off .header5_video { opacity: 0; }
+  .header5_video { transition: opacity .6s; }
+
+  /* Show the letter section directly (Webflow interactions are not used) */
+  .section_header5 { position: relative; z-index: 2; }
+  .header5_form-wrapper { display: flex; opacity: 1; }
+  form#email-form { display: block !important; }
+
+  /* Envelope side text in the original's handwriting font */
+  .ndt-envelope-text {
+    font-family: 'Amatic SC', cursive; font-weight: 700; color: #1b1b1b; font-size: 2.4rem; line-height: 1;
+    white-space: nowrap; justify-content: center; align-items: center;
+  }
+  @media (max-width: 767px) { .ndt-envelope-text { font-size: 1.6rem; } }
+
+  /* Entry gate, in the spirit of the original "Enter with audio" loader */
+  .ndt-gate {
+    position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 1.25rem; text-align: center; padding: 1rem;
+    background: #131313; color: #fff; transition: opacity 1s, visibility 1s;
+  }
+  .ndt-gate.is-gone { opacity: 0; visibility: hidden; }
+  .ndt-gate h1 { font-family: 'Amatic SC', cursive; font-weight: 700; font-size: clamp(3rem, 10vw, 7rem); line-height: 1; margin: 0; }
+  .ndt-gate p { font-family: 'Covered By Your Grace', cursive; font-size: clamp(1.3rem, 3.5vw, 1.8rem); letter-spacing: .03em; opacity: .85; margin: 0 0 1rem; }
+
+  /* Letter: logged-out and logged-in states */
+  .ndt-greeting { font-family: 'Covered By Your Grace', cursive; font-size: 1.7rem; color: #1b1b1b; margin: .25rem 0 .75rem; line-height: 1.2; }
+  .ndt-hint { font-family: 'Covered By Your Grace', cursive; font-size: 1.15rem; color: #1b1b1b; opacity: .75; max-width: 17rem; margin: 0 0 1.25rem; }
+  .ndt-dauth {
+    display: inline-flex; align-items: center; gap: .6rem; cursor: pointer; border: 0;
+    font-family: 'Covered By Your Grace', cursive; font-size: 1.25rem; padding: .45rem 1.4rem;
+    background: #131313; color: #fff; border-radius: 100vw;
+  }
+  .ndt-dauth:disabled { opacity: .6; cursor: wait; }
+  .ndt-from { font-family: 'Covered By Your Grace', cursive; color: #1b1b1b; font-size: 1.2rem; margin: 0 0 .15rem; }
+  .ndt-from b { font-weight: 400; font-size: 1.45rem; border-bottom: 1px solid #000; padding: 0 .35rem; }
+  .ndt-logout { background: none; border: 0; padding: 0; cursor: pointer; font-family: 'Covered By Your Grace', cursive; font-size: 1rem; color: #1b1b1b; opacity: .6; text-decoration: underline; margin: 0 0 .9rem; }
+  .ndt-error { font-family: 'Covered By Your Grace', cursive; color: #a62027; font-size: 1.05rem; margin: .5rem 0 0; min-height: 1.2em; }
+  .ndt-gate .button { cursor: pointer; border: 0; }
+  .ndt-gate .is-text { background: none; color: #fff; opacity: .6; font-size: .875rem; }
+
+  /* After sending */
+  .ndt-again {
+    position: fixed; left: 50%; bottom: 2.5rem; transform: translateX(-50%); z-index: 98;
+    opacity: 0; pointer-events: none; transition: opacity 1s; cursor: pointer; border: 0;
+  }
+  .ndt-again.is-visible { opacity: 1; pointer-events: auto; }
+  .ndt-thanks {
+    position: fixed; top: 7%; left: 0; right: 0; text-align: center; z-index: 3;
+    font-family: 'Amatic SC', cursive; font-weight: 700; font-size: clamp(2.6rem, 7vw, 4.5rem); color: #131313;
+    opacity: 0; transition: opacity 1.2s; pointer-events: none;
+  }
+  .ndt-thanks.is-visible { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- Entry gate: only shown if the browser blocks autoplay; one tap starts the music -->
+<div class="ndt-gate" id="gate">
+  <h1>NDT's Secret Santa</h1>
+  <p>Write a little letter to your Secret Santa</p>
+  <button class="button" id="enter">Open your letter</button>
+</div>
+
+<!-- Grain -->
+<div class="noise-wrapper"><div class="noise"></div></div>
+
+<!-- Background + snowfall (same blend setup as the original) -->
+<div class="global-elements">
+  <div class="ndt-bg"></div>
+  <div class="header5_video-wrapper" id="snow">
+    <video class="header5_video" autoplay loop muted playsinline style="object-fit:cover">
+      <source src="assets/snowfall.mp4" type="video/mp4"/>
+      <source src="assets/snowfall.webm" type="video/webm"/>
+    </video>
+  </div>
+</div>
+
+<!-- Letter + envelope (original markup/classes) -->
+<main class="section_header5">
+  <div class="header5_form-wrapper">
+    <div class="header5_form-wrapper-inner">
+      <div class="header5_form-item w-form">
+        <form id="email-form" class="header5_form-item-inner">
+          <!-- Logged out: login with DAuth -->
+          <div id="state-out">
+            <p class="ndt-greeting">Dear Santa,</p>
+            <p class="ndt-hint">Log in with your NITT DAuth account to write your wish.</p>
+            <button type="button" class="ndt-dauth" id="login">Login with DAuth</button>
+          </div>
+
+          <!-- Logged in: name + year from DAuth, then the wish -->
+          <div id="state-in" class="hide">
+            <p class="ndt-from">From <b id="who-name"></b></p>
+            <p class="ndt-from">Year <b id="who-year"></b></p>
+            <button type="button" class="ndt-logout" id="logout">not you? log out</button>
+            <label for="field" class="form_label">Your wish to Santa*</label>
+            <textarea placeholder="The best wish ever..." maxlength="5000" id="field" name="field" class="form_input is-text-area w-input"></textarea>
+            <input type="submit" class="button is-form w-button" id="send" value="Send"/>
+          </div>
+          <p class="ndt-error" id="error"></p>
+          <img src="assets/mark.webp" alt="" class="header5_form-mark"/>
+        </form>
+      </div>
+
+      <img src="assets/paper.webp" alt="" class="header5_envelope-bg hide"/>
+      <div class="header5_enveloper-wrapper">
+        <div class="header5_envelope-top">
+          <img src="assets/envelope-flap.webp" alt="" class="header5_envelope-top-inside"/>
+          <img src="assets/envelope-flap-inside.webp" alt="" class="header5_envelope-top-inside is-hidden"/>
+        </div>
+        <img src="assets/envelope.webp" alt="" class="header5_envelope-bg"/>
+        <img src="assets/letter.webp" alt="" class="header5_envelope"/>
+        <img src="assets/seal.webp" alt="" class="header5_wax"/>
+        <div class="header5_envelope-text ndt-envelope-text">NDT's Secret Santa</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="ndt-thanks" id="thanks">Sent to the North Pole</div>
+<button class="button ndt-again" id="again">Change my wish</button>
+
+<!-- Background music (same track as the original site) -->
+<audio id="music" loop preload="auto">
+  <source src="assets/merry-christmas-2.mp3" type="audio/mpeg"/>
+</audio>
+
+<script>
+  // ---------- config ----------
+  // DAuth client ID (public). The client secret lives only in the AWS Lambda, never here.
+  const DAUTH_CLIENT_ID = 'SET_ME';
+  // Must match EXACTLY the Callback URL registered on auth.delta.nitt.edu (including the trailing slash).
+  const DAUTH_REDIRECT_URI = 'https://jackuruvi99.github.io/ndt-secret-santa/';
+  // AWS Lambda Function URL (backend)
+  const API = 'https://l6shi5gabq7lm27li337chocom0fhyre.lambda-url.ap-south-1.on.aws';
+
+  const music = document.getElementById('music');
+  const gate = document.getElementById('gate');
+  music.volume = 0.8;
+
+  // Music plays automatically. Browsers only allow sound after a user gesture
+  // unless the site is trusted, so: try autoplay first; if it works, skip the gate.
+  // If it's blocked, the gate stays and its single button (or any tap/key) starts the music.
+  function startMusic() {
+    return music.play().then(() => { gate.classList.add('is-gone'); return true; }).catch(() => false);
+  }
+  startMusic();
+  document.getElementById('enter').onclick = () => { gate.classList.add('is-gone'); startMusic(); };
+  ['pointerdown', 'keydown', 'touchstart'].forEach(ev =>
+    document.addEventListener(ev, () => { if (music.paused) startMusic(); }, { once: true, capture: true }));
+
+  // Form submit: the original send sequence (form slides into envelope, flap closes, wax seal, envelope rises)
+  const form = document.getElementById('email-form');
+  const q = s => document.querySelector(s);
+
+  const errorBox = q('#error');
+  const showError = (msg) => { errorBox.textContent = msg || ''; };
+
+  // ---------- session (kept per browser tab) ----------
+  const store = {
+    get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch (_) {} },
+    del(k) { try { sessionStorage.removeItem(k); } catch (_) {} },
+  };
+  const getUser = () => { try { return JSON.parse(store.get('ndt-user') || 'null'); } catch (_) { return null; } };
+
+  function render() {
+    const user = getUser();
+    const loggedIn = !!(user && store.get('ndt-session'));
+    q('#state-out').classList.toggle('hide', loggedIn);
+    q('#state-in').classList.toggle('hide', !loggedIn);
+    q('#field').required = loggedIn;
+    if (loggedIn) {
+      q('#who-name').textContent = user.name || '—';
+      q('#who-year').textContent = user.year || '—';
+    }
+  }
+
+  function logout() {
+    store.del('ndt-session'); store.del('ndt-user');
+    q('#field').value = '';
+    showError(''); render();
+  }
+  q('#logout').onclick = logout;
+
+  const randomString = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+
+  // ---------- 1. Login with DAuth: send the user to DAuth's consent page ----------
+  q('#login').onclick = () => {
+    if (DAUTH_CLIENT_ID === 'SET_ME') { showError('DAuth is not configured yet (client ID missing).'); return; }
+    const state = randomString();
+    store.set('ndt-oauth-state', state);
+    const params = new URLSearchParams({
+      client_id: DAUTH_CLIENT_ID,
+      redirect_uri: DAUTH_REDIRECT_URI,
+      response_type: 'code',
+      grant_type: 'authorization_code',
+      state,
+      scope: 'email openid profile user',
+      nonce: randomString(),
+    });
+    window.location.href = 'https://auth.delta.nitt.edu/authorize?' + params.toString();
+  };
+
+  // ---------- 2. Back from DAuth with ?code=...&state=... ----------
+  async function handleCallback() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    const state = params.get('state');
+    const err = params.get('error');
+    if (!code && !err) return;
+
+    // Remove ?code from the address bar right away so a refresh can't replay it.
+    history.replaceState(null, '', window.location.pathname);
+
+    if (err) { showError('DAuth login was cancelled.'); return; }
+    const expected = store.get('ndt-oauth-state');
+    store.del('ndt-oauth-state');
+    if (!expected || state !== expected) { showError('Login expired, please try again.'); return; }
+
+    q('#login').disabled = true; q('#login').textContent = 'Logging in…';
+    try {
+      const res = await fetch(API + '/auth', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.session) throw new Error(data.error || 'login_failed');
+      store.set('ndt-session', data.session);
+      store.set('ndt-user', JSON.stringify(data.user));
+      render();
+      loadExistingWish();
+    } catch (e) {
+      showError('Could not log in with DAuth. Please try again.');
+    } finally {
+      q('#login').disabled = false; q('#login').textContent = 'Login with DAuth';
+    }
+  }
+
+  // Pre-fill the wish if this student already wrote one.
+  async function loadExistingWish() {
+    const session = store.get('ndt-session');
+    if (!session) return;
+    try {
+      const res = await fetch(API + '/letter', { headers: { authorization: 'Bearer ' + session } });
+      if (res.status === 401) { logout(); showError('Your session expired, please log in again.'); return; }
+      const data = await res.json();
+      if (data.wish && !q('#field').value) q('#field').value = data.wish;
+    } catch (_) {}
+  }
+
+  // ---------- 3. Send the wish, then play the envelope animation ----------
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const session = store.get('ndt-session');
+    if (!session) { showError('Please log in with DAuth first.'); return; }
+    const wish = q('#field').value.trim();
+    if (!wish) { showError('Write your wish first!'); return; }
+
+    const btn = q('#send');
+    btn.disabled = true; btn.value = 'Sending…'; showError('');
+    try {
+      const res = await fetch(API + '/letter', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session },
+        body: JSON.stringify({ wish }),
+      });
+      if (res.status === 401) { logout(); showError('Your session expired, please log in again.'); return; }
+      if (!res.ok) throw new Error('save_failed');
+    } catch (_) {
+      showError('Could not send your letter. Please try again.');
+      return;
+    } finally {
+      btn.disabled = false; btn.value = 'Send';
+    }
+
+    q('.header5_form-item').classList.add('is-hidden');
+    setTimeout(() => q('.header5_envelope-top').classList.add('is-send'), 2000);
+    setTimeout(() => q('.header5_wax').classList.add('is-sealed'), 3000);
+    setTimeout(() => q('.header5_enveloper-wrapper').classList.add('is-send'), 3400);
+    setTimeout(() => q('#thanks').classList.add('is-visible'), 4200);
+    setTimeout(() => q('#again').classList.add('is-visible'), 5200);
+  });
+
+  // Reopen the letter to change the wish (reverse animation). Saving again replaces the old wish.
+  q('#again').onclick = () => {
+    q('#again').classList.remove('is-visible');
+    q('#thanks').classList.remove('is-visible');
+    q('.header5_enveloper-wrapper').classList.remove('is-send');
+    q('.header5_wax').classList.remove('is-sealed');
+    setTimeout(() => q('.header5_envelope-top').classList.remove('is-send'), 600);
+    setTimeout(() => q('.header5_form-item').classList.remove('is-hidden'), 1400);
+  };
+
+  render();
+  handleCallback();
+  if (getUser()) loadExistingWish();
+</script>
+</body>
+</html>

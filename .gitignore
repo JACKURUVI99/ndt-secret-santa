@@ -1,0 +1,5 @@
+# backups / source files not used by the page
+assets/mark-original-santa.webp
+assets/seal-original-leaf.webp
+assets/nf-logo.svg
+.DS_Store
