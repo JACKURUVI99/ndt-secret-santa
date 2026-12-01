@@ -144,6 +144,7 @@
     opacity: 0; pointer-events: none; transition: opacity 1s; cursor: pointer; border: 0;
   }
   .ndt-again.is-visible { opacity: 1; pointer-events: auto; }
+  .ndt-again.button { font-family: 'Covered By Your Grace', cursive; font-size: 1.3rem; letter-spacing: .03em; padding: .4rem 1.6rem; }
   .ndt-thanks {
     position: fixed; top: 7%; left: 0; right: 0; text-align: center; z-index: 3;
     font-family: 'Amatic SC', cursive; font-weight: 700; font-size: clamp(2.6rem, 7vw, 4.5rem); color: #131313;
@@ -160,7 +161,34 @@
   .ndt-credit a { pointer-events: auto; color: #1b1b1b; text-decoration: underline; text-decoration-color: rgba(166,32,39,.6); text-underline-offset: .18em; }
   .ndt-credit a:hover { color: #a62027; }
   .ndt-again { bottom: 3rem !important; }
-  @media (max-width: 767px) { .ndt-credit { font-size: .95rem; bottom: .4rem; } }
+  @media (max-width: 767px) {
+    .ndt-credit {
+      font-size: .95rem; bottom: 0; padding: .9rem 0 .45rem;
+      background: linear-gradient(rgba(241,253,243,0), rgba(241,253,243,.92) 45%);
+    }
+  }
+
+  /* Phones: a wider letter, and text flows around the NF postmark instead of running under it */
+  @media (max-width: 767px) {
+    .header5_form-item { max-width: 92%; }
+    .header5_form-mark { width: 4.2rem; }
+    #email-form::before { content: ""; float: right; width: 4.6rem; height: 3.4rem; margin: 0 0 .3rem .4rem; }
+    .ndt-tabs { padding-right: 0; gap: .35rem; }
+    body.is-matched #email-form::before { display: none; }
+    body.is-matched .ndt-tabs { padding-right: 4.6rem; }
+    .ndt-tab { font-size: 1rem; padding: .1rem .75rem; }
+    .ndt-greeting { font-size: 1.5rem; }
+    .ndt-from b { font-size: 1.3rem; }
+    .ndt-big { font-size: 2.3rem; }
+    .ndt-status, .ndt-hint { max-width: none; }
+    .ndt-scroll { max-height: min(50svh, 24rem); }
+    .ndt-reacts { gap: .25rem; }
+    .ndt-react { font-size: .95rem; padding: .25rem .5rem; }
+    .ndt-letter.is-me { margin-left: .75rem; }
+    .ndt-letter.is-santa { margin-right: .5rem; }
+    .ndt-thanks { top: 7.5rem; padding: 0 1rem; }
+    .ndt-again { bottom: 3.2rem !important; }
+  }
 
   /* Christmas stockings hanging from the top: empty while waiting, gifts drop in once Santas are matched */
   .ndt-socks { position: fixed; inset: 0 0 auto 0; height: 0; z-index: 2; pointer-events: none; }
