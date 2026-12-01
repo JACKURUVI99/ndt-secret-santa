@@ -150,6 +150,39 @@
     opacity: 0; transition: opacity 1.2s; pointer-events: none;
   }
   .ndt-thanks.is-visible { opacity: 1; }
+
+  /* Christmas stockings hanging from the top: empty while waiting, gifts drop in once Santas are matched */
+  .ndt-socks { position: fixed; inset: 0 0 auto 0; height: 0; z-index: 2; pointer-events: none; }
+  .ndt-sock {
+    position: absolute; top: 0; width: clamp(96px, 10vw, 160px); transform-origin: 43% 0;
+    animation: ndt-swing var(--dur, 5s) ease-in-out infinite alternate; animation-delay: var(--delay, 0s);
+  }
+  .ndt-sock svg { display: block; width: 100%; height: auto; overflow: visible; }
+  @keyframes ndt-swing { from { transform: rotate(var(--from, -3deg)); } to { transform: rotate(var(--to, 3deg)); } }
+  .ndt-sock .gift { transform: translateY(-460px); opacity: 0; }
+  body.is-matched .ndt-sock .gift { animation: ndt-drop 1s cubic-bezier(.3, 1.45, .55, 1) forwards; animation-delay: var(--gift-delay, .3s); }
+  @keyframes ndt-drop { 0% { transform: translateY(-460px); opacity: 0; } 12% { opacity: 1; } 100% { transform: translateY(0); opacity: 1; } }
+  body.is-matched .ndt-sock { animation: ndt-land .6s ease-out var(--land, 1.2s) 1 both, ndt-swing var(--dur, 5s) ease-in-out calc(var(--land, 1.2s) + .6s) infinite alternate; }
+  @keyframes ndt-land { 0% { transform: rotate(0); } 30% { transform: rotate(6deg); } 65% { transform: rotate(-4deg); } 100% { transform: rotate(var(--from, -3deg)); } }
+  .ndt-tag {
+    position: absolute; left: 62%; top: 58%; transform: rotate(-9deg); transform-origin: 0 0;
+    font-family: 'Covered By Your Grace', cursive; font-size: clamp(.8rem, 1vw, 1rem); color: #1b1b1b; white-space: nowrap;
+    background: #d8b98a; padding: .15rem .55rem .15rem .9rem; border-radius: 2px 6px 6px 2px;
+    clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); box-shadow: 0 2px 4px rgba(0,0,0,.15);
+  }
+  .ndt-tag::before { content: ""; position: absolute; left: 6px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: #f1fdf3; }
+  .ndt-tag .is-after { display: none; }
+  body.is-matched .ndt-tag .is-before { display: none; }
+  body.is-matched .ndt-tag .is-after { display: inline; }
+  @media (max-width: 767px) {
+    .ndt-sock { width: 74px; }
+    .ndt-sock.is-inner { display: none; }
+    .ndt-tag { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ndt-sock, body.is-matched .ndt-sock { animation: none; }
+    body.is-matched .ndt-sock .gift { animation: none; transform: none; opacity: 1; }
+  }
 </style>
 </head>
 <body>
@@ -174,6 +207,26 @@
     </video>
   </div>
 </div>
+
+<!-- Christmas stockings (drawn in SVG, built by the script below) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- watercolour look: rough edges + paper grain, like the envelope art -->
+    <filter id="ndt-wc" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.5" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="3" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.9 0.75" result="ga"/>
+      <feComposite in="ga" in2="d" operator="in" result="grain"/>
+      <feMerge><feMergeNode in="d"/><feMergeNode in="grain"/></feMerge>
+    </filter>
+    <filter id="ndt-fluff" x="-10%" y="-20%" width="120%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.18" numOctaves="2" seed="11" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </defs>
+</svg>
+<div class="ndt-socks" id="socks" aria-hidden="true"></div>
 
 <!-- Letter + envelope (original markup/classes) -->
 <main class="section_header5">
@@ -332,7 +385,54 @@
   let me = null;           // last /me response
   let editing = false;     // user clicked "edit my wish"
 
+  // ---------- stockings ----------
+  (function buildSocks() {
+    const socks = [
+      // left %, string length, body colour, cuff letter, stripes?, gift colours, swing
+      { x: 6,  len: 70,  body: '#a62027', toe: '#7e161c', letter: 'N', stripes: false, gift: '#2f6b3a', ribbon: '#e8c46a', dur: 4.6, delay: -1.2, inner: false, tag: true },
+      { x: 19, len: 150, body: '#2f6b3a', toe: '#21502a', letter: 'D', stripes: true,  gift: '#a62027', ribbon: '#fffdf6', dur: 5.4, delay: -3.1, inner: true },
+      { x: 73, len: 120, body: '#a62027', toe: '#7e161c', letter: 'T', stripes: true,  gift: '#d8b98a', ribbon: '#a62027', dur: 5.0, delay: -2.0, inner: true },
+      { x: 87, len: 60,  body: '#c9a676', toe: '#a8865a', letter: '★', stripes: false, gift: '#a62027', ribbon: '#2f6b3a', dur: 4.2, delay: -0.4, inner: false },
+    ];
+    const wrap = document.getElementById('socks');
+    wrap.innerHTML = socks.map((k, i) => {
+      const id = 'sock' + i, top = k.len;           // string length = where the stocking hangs
+      const body = 'M30 ' + (top + 30) + ' L30 ' + (top + 118) + ' C30 ' + (top + 158) + ' 58 ' + (top + 176) + ' 92 ' + (top + 174) +
+        ' L108 ' + (top + 173) + ' C126 ' + (top + 172) + ' 134 ' + (top + 156) + ' 126 ' + (top + 142) +
+        ' C118 ' + (top + 128) + ' 104 ' + (top + 122) + ' 94 ' + (top + 120) + ' L94 ' + (top + 30) + ' Z';
+      const stripes = k.stripes ? [50, 78, 106].map((y) => `<rect x="20" y="${top + y}" width="120" height="11" fill="#fffdf6" opacity=".9"/>`).join('') : '';
+      return `<div class="ndt-sock${k.inner ? ' is-inner' : ''}" style="left:${k.x}%;--dur:${k.dur}s;--delay:${k.delay}s;--gift-delay:${0.3 + i * 0.25}s;--land:${1.1 + i * 0.25}s">
+        <svg viewBox="0 0 140 ${top + 190}">
+          <line x1="60" y1="-400" x2="60" y2="${top + 6}" stroke="#8a6b45" stroke-width="1.6"/>
+          <path d="M53 ${top + 2} q7 -10 14 0 q-7 12 -14 0z" fill="none" stroke="#8a6b45" stroke-width="2"/>
+          <clipPath id="${id}-clip"><path d="${body}"/></clipPath>
+          <g filter="url(#ndt-wc)">
+            <g class="gift">
+              <rect x="38" y="${top - 24}" width="44" height="50" rx="3" fill="${k.gift}"/>
+              <rect x="56" y="${top - 24}" width="8" height="50" fill="${k.ribbon}"/>
+              <rect x="35" y="${top - 28}" width="50" height="9" rx="2" fill="${k.gift}" stroke="rgba(0,0,0,.12)"/>
+              <path d="M60 ${top - 28} c-14 -14 -24 -2 -12 2 z M60 ${top - 28} c14 -14 24 -2 12 2 z" fill="${k.ribbon}" stroke="rgba(0,0,0,.15)"/>
+            </g>
+            <path d="${body}" fill="${k.body}"/>
+            <g clip-path="url(#${id}-clip)">
+              ${stripes}
+              <ellipse cx="122" cy="${top + 156}" rx="22" ry="24" fill="${k.toe}" opacity=".85"/>
+              <ellipse cx="34" cy="${top + 150}" rx="18" ry="22" fill="${k.toe}" opacity=".85"/>
+              <path d="M30 ${top + 34} L30 ${top + 170}" stroke="rgba(0,0,0,.12)" stroke-width="6"/>
+            </g>
+          </g>
+          <g filter="url(#ndt-fluff)">
+            <rect x="20" y="${top + 4}" width="84" height="32" rx="10" fill="#fffdf6"/>
+          </g>
+          <text x="62" y="${top + 30}" text-anchor="middle" font-family="Amatic SC, cursive" font-weight="700" font-size="26" fill="${k.body === '#c9a676' ? '#a62027' : k.body}">${k.letter}</text>
+        </svg>
+        ${k.tag ? '<span class="ndt-tag"><span class="is-before">waiting for gifts…</span><span class="is-after">gifts inside!</span></span>' : ''}
+      </div>`;
+    }).join('');
+  })();
+
   function show(view) {
+    document.body.classList.toggle('is-matched', view === 'state-match');
     VIEWS.forEach((v) => q('#' + v).classList.toggle('hide', v !== view));
     q('#foot').classList.toggle('hide', view === 'state-out');
     q('#field').required = view === 'state-in';
