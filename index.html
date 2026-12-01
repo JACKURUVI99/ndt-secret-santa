@@ -119,6 +119,21 @@
   .ndt-letters { display: flex; flex-direction: column; gap: .6rem; margin: .3rem 0 .5rem; }
   .ndt-letter { font-family: 'Covered By Your Grace', cursive; font-size: 1.1rem; color: #1b1b1b; white-space: pre-wrap; background: rgba(255,255,255,.45); padding: .5rem .7rem; border-radius: .25rem; }
   .ndt-letter small { display: block; opacity: .55; font-size: .85rem; margin-top: .2rem; }
+  .ndt-letter.is-me { background: rgba(19,19,19,.07); margin-left: 1.25rem; }
+  .ndt-letter.is-santa { border-left: 2px solid #a62027; margin-right: 1.25rem; }
+  .ndt-letter .ndt-who { display: block; font-size: .9rem; opacity: .6; margin-bottom: .1rem; }
+  .ndt-letter .is-seen { color: #2f6b3a; opacity: 1; }
+  .ndt-reacts { display: flex; gap: .3rem; margin-top: .35rem; flex-wrap: wrap; }
+  .ndt-react {
+    border: 1px solid rgba(19,19,19,.25); background: rgba(255,255,255,.6); border-radius: 100vw;
+    font-size: 1rem; line-height: 1; padding: .2rem .45rem; cursor: pointer; filter: grayscale(.6); opacity: .75;
+    transition: transform .15s, filter .15s, opacity .15s;
+  }
+  .ndt-react:hover { transform: scale(1.12); filter: none; opacity: 1; }
+  .ndt-react.is-on { filter: none; opacity: 1; border-color: #a62027; background: #fff; transform: scale(1.1); }
+  .ndt-react:disabled { cursor: wait; }
+  .ndt-note { font-family: 'Covered By Your Grace', cursive; font-size: .95rem; color: #1b1b1b; opacity: .6; margin: .2rem 0 .4rem; }
+  .ndt-tab.has-new::after { content: ""; display: inline-block; width: .45rem; height: .45rem; border-radius: 50%; background: #a62027; margin-left: .35rem; vertical-align: middle; }
   .ndt-empty { font-family: 'Covered By Your Grace', cursive; color: #1b1b1b; opacity: .8; font-size: 1.05rem; }
   .ndt-thanks small { display: block; font-family: 'Covered By Your Grace', cursive; font-weight: 400; font-size: clamp(1.1rem, 2.5vw, 1.4rem); margin-top: .4rem; }
   .ndt-gate .is-text { background: none; color: #fff; opacity: .6; font-size: .875rem; }
@@ -196,23 +211,29 @@
           <div id="state-match" class="hide">
             <div class="ndt-tabs">
               <button type="button" class="ndt-tab is-active" data-tab="giftee">Your giftee</button>
-              <button type="button" class="ndt-tab" data-tab="santa">Write to your Santa</button>
+              <button type="button" class="ndt-tab" data-tab="santa">Your Santa</button>
             </div>
+
+            <!-- You are THEIR Santa: their wish, their letters (you mark them seen), your anonymous notes -->
             <div class="ndt-scroll" id="tab-giftee">
               <p class="ndt-hint">You are the Secret Santa for</p>
               <p class="ndt-big" id="g-name"></p>
               <p class="ndt-from" id="g-meta"></p>
               <p class="form_label">Their wish</p>
               <p class="ndt-quote" id="g-wish"></p>
-              <p class="form_label">Letters from them</p>
-              <div id="g-letters" class="ndt-letters"></div>
+              <p class="form_label">Letters</p>
+              <div id="g-chat" class="ndt-letters"></div>
+              <textarea placeholder="Write to them as their Secret Santa..." maxlength="3000" id="g-msg" class="form_input is-text-area w-input"></textarea>
+              <p class="ndt-note">They won't know it's you. They can react, but can't reply.</p>
+              <button type="button" class="button is-form w-button" id="send-g">Send as Secret Santa</button>
             </div>
+
+            <!-- Your own (anonymous) Santa: your letters (seen or not) + their notes (react only) -->
             <div class="ndt-scroll hide" id="tab-santa">
               <p class="ndt-hint">Your Santa is a secret. Write them a letter, only they can read it.</p>
+              <div id="s-chat" class="ndt-letters"></div>
               <textarea placeholder="Dear Santa..." maxlength="3000" id="msg" class="form_input is-text-area w-input"></textarea>
               <button type="button" class="button is-form w-button" id="send-msg">Send letter</button>
-              <p class="form_label" style="margin-top:1rem">Letters you sent</p>
-              <div id="my-letters" class="ndt-letters"></div>
             </div>
           </div>
 
@@ -331,10 +352,49 @@
     rejected: "Sorry, your registration wasn't approved this time. Talk to the NDT team if you think this is a mistake.",
   };
 
-  function renderLetters(el, letters, emptyText) {
-    el.innerHTML = letters && letters.length
-      ? letters.map((l) => `<div class="ndt-letter">${esc(l.text)}<small>${esc(fmtDate(l.at))}</small></div>`).join('')
-      : `<p class="ndt-empty">${esc(emptyText)}</p>`;
+  const REACTIONS = ['❤️', '😂', '🥹', '🎁', '🙏'];
+
+  // As Santa: their letters + your anonymous notes (with their reaction)
+  function renderGifteeChat(el, chat, first) {
+    el.innerHTML = chat && chat.length ? chat.map((m) => m.from === 'me'
+      ? `<div class="ndt-letter is-me"><span class="ndt-who">You, as their Secret Santa</span>${esc(m.text)}` +
+        `<small>${esc(fmtDate(m.at))}${m.reaction ? ` · ${esc(first)} reacted ${esc(m.reaction)}` : ''}</small></div>`
+      : `<div class="ndt-letter"><span class="ndt-who">From ${esc(first)}</span>${esc(m.text)}<small>${esc(fmtDate(m.at))}</small></div>`
+    ).join('') : `<p class="ndt-empty">No letters yet. Say hi to them, they won't know it's you!</p>`;
+  }
+
+  // As giftee: your letters (seen or not) + your Santa's notes (react only, no replies)
+  function renderSantaChat(el, chat) {
+    el.innerHTML = chat && chat.length ? chat.map((m) => m.from === 'me'
+      ? `<div class="ndt-letter is-me"><span class="ndt-who">You</span>${esc(m.text)}` +
+        `<small>${esc(fmtDate(m.at))} · ${m.seen ? '<span class="is-seen">✓✓ Seen by your Santa</span>' : '✓ Sent'}</small></div>`
+      : `<div class="ndt-letter is-santa"><span class="ndt-who">From your Secret Santa 🎅</span>${esc(m.text)}<small>${esc(fmtDate(m.at))}</small>` +
+        `<div class="ndt-reacts" role="group" aria-label="React to this note">` +
+        REACTIONS.map((e) => `<button type="button" class="ndt-react${m.reaction === e ? ' is-on' : ''}" data-id="${esc(m.id)}" data-emoji="${e}" aria-pressed="${m.reaction === e}" title="React ${e}">${e}</button>`).join('') +
+        `</div></div>`
+    ).join('') : `<p class="ndt-empty">You have not written to your Santa yet.</p>`;
+  }
+
+  // red dot on a tab when something new arrived while you were on the other tab
+  const activeTab = () => document.querySelector('.ndt-tab.is-active')?.dataset.tab;
+  const newCount = (tab) => tab === 'giftee'
+    ? (me?.chatWithGiftee || []).filter((m) => m.from === 'them').length
+    : (me?.chatWithSanta || []).filter((m) => m.from === 'santa').length;
+  function markRead(tab) { store.set('ndt-read-' + tab, String(newCount(tab))); }
+  function updateDots() {
+    ['giftee', 'santa'].forEach((tab) => {
+      if (activeTab() === tab) markRead(tab);
+      const read = Number(store.get('ndt-read-' + tab) || 0);
+      document.querySelector(`.ndt-tab[data-tab="${tab}"]`).classList.toggle('has-new', newCount(tab) > read);
+    });
+  }
+
+  // Santa looking at the giftee tab = their letters are "seen"
+  let seenPosted = -1;
+  function markSeenIfNeeded() {
+    if (activeTab() !== 'giftee' || q('#state-match').classList.contains('hide')) return;
+    const n = newCount('giftee');
+    if (n > 0 && n !== seenPosted) { seenPosted = n; api('POST', '/seen').catch(() => { seenPosted = -1; }); }
   }
 
   function render() {
@@ -348,9 +408,12 @@
       q('#g-name').textContent = g.name || '—';
       q('#g-meta').textContent = [g.year, g.dept].filter(Boolean).join(' · ');
       q('#g-wish').textContent = g.wish || '(no wish written)';
-      renderLetters(q('#g-letters'), me.lettersFromGiftee, 'No letters from them yet.');
-      renderLetters(q('#my-letters'), me.lettersToMySanta, 'You have not written to your Santa yet.');
+      const gFirst = (g.name || '').split(' ')[0] || 'them';
+      renderGifteeChat(q('#g-chat'), me.chatWithGiftee, gFirst);
+      renderSantaChat(q('#s-chat'), me.chatWithSanta);
       show('state-match');
+      updateDots();
+      markSeenIfNeeded();
       return;
     }
     if (me.matched && !me.inMatch) { show('state-missed'); return; }
@@ -373,7 +436,7 @@
   function logout() {
     store.del('ndt-session'); store.del('ndt-user');
     me = null; editing = false;
-    q('#field').value = ''; q('#msg').value = '';
+    q('#field').value = ''; q('#msg').value = ''; q('#g-msg').value = ''; seenPosted = -1;
     showError(''); render();
   }
   q('#logout').onclick = logout;
@@ -389,6 +452,8 @@
     document.querySelectorAll('.ndt-tab').forEach((x) => x.classList.toggle('is-active', x === t));
     q('#tab-giftee').classList.toggle('hide', t.dataset.tab !== 'giftee');
     q('#tab-santa').classList.toggle('hide', t.dataset.tab !== 'santa');
+    updateDots();
+    markSeenIfNeeded();
   }));
 
   const randomString = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -487,22 +552,45 @@
     setTimeout(() => q('.header5_form-item').classList.remove('is-hidden'), 1400);
   };
 
-  // ---------- 4. After matching: write a letter to your (anonymous) Santa ----------
-  q('#send-msg').onclick = async () => {
-    const text = q('#msg').value.trim();
-    if (!text) { showError('Write something first!'); return; }
-    const btn = q('#send-msg');
-    btn.disabled = true; btn.textContent = 'Sending…'; showError('');
-    try {
-      await api('POST', '/message', { text });
-      q('#msg').value = '';
-      await refresh();
-    } catch (err) {
-      if (err.message !== '401') showError('Could not send your letter. Please try again.');
-    } finally {
-      btn.disabled = false; btn.textContent = 'Send letter';
+  // ---------- 4. After matching: letters both ways ----------
+  function sender(btnSel, boxSel, to, label) {
+    q(btnSel).onclick = async () => {
+      const text = q(boxSel).value.trim();
+      if (!text) { showError('Write something first!'); return; }
+      const btn = q(btnSel);
+      btn.disabled = true; btn.textContent = 'Sending…'; showError('');
+      try {
+        await api('POST', '/message', { text, to });
+        q(boxSel).value = '';
+        await refresh();
+      } catch (err) {
+        if (err.message !== '401') showError('Could not send your letter. Please try again.');
+      } finally {
+        btn.disabled = false; btn.textContent = label;
+      }
+    };
+  }
+  sender('#send-msg', '#msg', 'santa', 'Send letter');          // to your own (anonymous) Santa
+  sender('#send-g', '#g-msg', 'giftee', 'Send as Secret Santa'); // to the person you gift, anonymously
+
+  // React to a note from your Santa (tap again to remove). No replies.
+  q('#s-chat').addEventListener('click', async (e) => {
+    const b = e.target.closest('.ndt-react');
+    if (!b) return;
+    const emoji = b.classList.contains('is-on') ? '' : b.dataset.emoji;
+    q('#s-chat').querySelectorAll(`.ndt-react[data-id="${CSS.escape(b.dataset.id)}"]`).forEach((x) => {
+      x.disabled = true; x.classList.toggle('is-on', x === b && !!emoji);
+    });
+    try { await api('POST', '/react', { id: b.dataset.id, emoji }); } catch (err) {
+      if (err.message !== '401') showError('Could not save your reaction.');
     }
-  };
+    await refresh();
+  });
+
+  // Keep letters, "seen" ticks and reactions fresh while the matched view is open
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && !q('#state-match').classList.contains('hide')) refresh();
+  }, 20000);
 
   (async () => {
     render();
