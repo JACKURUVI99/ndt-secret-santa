@@ -22,6 +22,18 @@
   }
   .header5_form-item .form_label { font-size: 1.15rem; color: #1b1b1b; }
   .header5_form-item .form_input { font-size: 1.2rem; color: #1b1b1b; }
+  .header5_form-item .form_input::placeholder { color: rgba(27,27,27,.38); opacity: 1; }
+
+  /* Little note that pops up under the wish field */
+  .ndt-pop {
+    font-family: 'Covered By Your Grace', cursive; font-size: 1.1rem; color: #a62027;
+    display: inline-block; margin: .4rem 0 .6rem; padding: .2rem .75rem;
+    background: rgba(255,255,255,.6); border: 1px dashed rgba(166,32,39,.55); border-radius: .3rem;
+    transform: scale(.6) rotate(-2deg); opacity: 0; transform-origin: left center;
+    transition: opacity .25s, transform .35s cubic-bezier(.34,1.56,.64,1);
+  }
+  .ndt-pop.is-visible { opacity: 1; transform: scale(1) rotate(-2deg); }
+  @media (prefers-reduced-motion: reduce) { .ndt-pop { transition: opacity .25s; transform: rotate(-2deg); } }
   .header5_form-item .form_checkbox-label { font-size: 1.05rem; }
   .header5_form-item .button.is-form { font-size: 1.2rem; padding: .35rem 1.6rem; }
   .hide { display: none !important; }
@@ -166,7 +178,8 @@
             <p class="ndt-from">From <b class="who-name"></b></p>
             <p class="ndt-from"><b class="who-year"></b></p>
             <label for="field" class="form_label">Your wish to Santa*</label>
-            <textarea placeholder="The best wish ever..." maxlength="5000" id="field" name="field" class="form_input is-text-area w-input"></textarea>
+            <textarea placeholder="Enter your wish..." maxlength="5000" id="field" name="field" class="form_input is-text-area w-input"></textarea>
+            <p class="ndt-pop" id="wish-pop" role="note">✉ This wish will be sent to Santa Claus</p>
             <input type="submit" class="button is-form w-button" id="send" value="Send"/>
           </div>
 
@@ -364,6 +377,11 @@
     showError(''); render();
   }
   q('#logout').onclick = logout;
+  // Pop the "sent to Santa Claus" note when they start writing their wish
+  const showPop = () => q('#wish-pop').classList.add('is-visible');
+  q('#field').addEventListener('focus', showPop);
+  q('#field').addEventListener('input', showPop);
+
   q('#edit-wish').onclick = () => { editing = true; q('#field').value = me?.registration?.wish || ''; render(); };
 
   // tabs in the matched view
