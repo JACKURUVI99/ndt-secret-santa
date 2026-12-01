@@ -289,7 +289,8 @@
           <div id="state-in" class="hide">
             <p class="ndt-from">From <b class="who-name"></b></p>
             <p class="ndt-from"><b class="who-year"></b></p>
-            <label for="field" class="form_label">Your wish to Santa*</label>
+            <p class="ndt-note" style="opacity:.8;font-size:1.05rem;margin:0 0 .3rem">You're in the Secret Santa! Tell your Santa what you'd love.</p>
+            <label for="field" class="form_label">Your wish to Santa</label>
             <textarea placeholder="Enter your wish..." maxlength="5000" id="field" name="field" class="form_input is-text-area w-input"></textarea>
             <p class="ndt-pop" id="wish-pop" role="note">✉ This wish will be sent to Santa Claus</p>
             <input type="submit" class="button is-form w-button" id="send" value="Send"/>
@@ -504,7 +505,7 @@
 
   const STATUS_TEXT = {
     pending: 'Your letter reached the North Pole! The elves (NDT admins) will approve your registration soon.',
-    approved: "You're in! Once everyone has joined, the admins will MATCH the Santas and you'll find out who you're gifting.",
+    approved: "You're in! Once everyone has joined, the NDT elves will MATCH the Santas and you'll find out who you're gifting.",
     rejected: "Sorry, your registration wasn't approved this time. Talk to the NDT team if you think this is a mistake.",
   };
 
@@ -685,7 +686,7 @@
     editing = false;
     const sub = {
       pending: 'Waiting for the NDT elves to approve you',
-      approved: "Wish updated. You're in!",
+      approved: "You're in! Your Santa will see your wish.",
       rejected: 'Wish saved',
     }[status] || '';
     q('#thanks-sub').textContent = sub;
