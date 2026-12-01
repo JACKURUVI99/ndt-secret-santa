@@ -323,6 +323,9 @@
             <!-- Your own (anonymous) Santa: your letters (seen or not) + their notes (react only) -->
             <div class="ndt-scroll hide" id="tab-santa">
               <p class="ndt-hint">Your Santa is a secret. Write them a letter, only they can read it.</p>
+              <p class="form_label">Your wish</p>
+              <p class="ndt-quote" id="my-wish"></p>
+              <button type="button" class="ndt-link" id="edit-wish-2" style="margin:-.5rem 0 .8rem">edit my wish</button>
               <div id="s-chat" class="ndt-letters"></div>
               <textarea placeholder="Dear Santa..." maxlength="3000" id="msg" class="form_input is-text-area w-input"></textarea>
               <button type="button" class="button is-form w-button" id="send-msg">Send letter</button>
@@ -559,13 +562,14 @@
       const gFirst = (g.name || '').split(' ')[0] || 'them';
       renderGifteeChat(q('#g-chat'), me.chatWithGiftee, gFirst);
       renderSantaChat(q('#s-chat'), me.chatWithSanta);
+      q('#my-wish').textContent = me.registration?.wish || "You haven't written a wish yet, your Santa would love one!";
       show('state-match');
       updateDots();
       markSeenIfNeeded();
       return;
     }
     if (me.matched && !me.inMatch) { show('state-missed'); return; }
-    if (reg && !editing) {
+    if (reg && reg.wish && !editing) {
       q('#status-text').textContent = STATUS_TEXT[reg.status] || STATUS_TEXT.pending;
       q('#status-wish').textContent = reg.wish || '';
       show('state-status');
@@ -593,7 +597,7 @@
   q('#field').addEventListener('focus', showPop);
   q('#field').addEventListener('input', showPop);
 
-  q('#edit-wish').onclick = () => { editing = true; q('#field').value = me?.registration?.wish || ''; render(); };
+  q('#edit-wish').onclick = q('#edit-wish-2').onclick = () => { editing = true; q('#field').value = me?.registration?.wish || ''; render(); };
 
   // tabs in the matched view
   document.querySelectorAll('.ndt-tab').forEach((t) => (t.onclick = () => {
