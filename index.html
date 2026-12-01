@@ -121,6 +121,15 @@
   }
   .ndt-tab.is-active { background: #131313; color: #fff; }
   .ndt-scroll { max-height: min(52svh, 26rem); overflow: auto; padding-right: .25rem; }
+  /* Scrollable, but no visible scrollbar (keeps the paper clean); soft fade at the edges hints there's more */
+  .ndt-scroll, .header5_form-item textarea { scrollbar-width: none; -ms-overflow-style: none; }
+  .ndt-scroll::-webkit-scrollbar, .header5_form-item textarea::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  .ndt-scroll {
+    padding-right: 0; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 .9rem, #000 calc(100% - 1.6rem), transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0, #000 .9rem, #000 calc(100% - 1.6rem), transparent 100%);
+    padding-top: .5rem; padding-bottom: 1.2rem;
+  }
   .ndt-letters { display: flex; flex-direction: column; gap: .6rem; margin: .3rem 0 .5rem; }
   .ndt-letter { font-family: 'Covered By Your Grace', cursive; font-size: 1.1rem; color: #1b1b1b; white-space: pre-wrap; background: rgba(255,255,255,.45); padding: .5rem .7rem; border-radius: .25rem; }
   .ndt-letter small { display: block; opacity: .55; font-size: .85rem; margin-top: .2rem; }
