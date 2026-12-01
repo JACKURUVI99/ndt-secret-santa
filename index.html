@@ -130,12 +130,18 @@
   .ndt-letter .is-seen { color: #2f6b3a; opacity: 1; }
   .ndt-reacts { display: flex; gap: .3rem; margin-top: .35rem; flex-wrap: wrap; }
   .ndt-react {
-    border: 1px solid rgba(19,19,19,.25); background: rgba(255,255,255,.6); border-radius: 100vw;
-    font-size: 1rem; line-height: 1; padding: .2rem .45rem; cursor: pointer; filter: grayscale(.6); opacity: .75;
-    transition: transform .15s, filter .15s, opacity .15s;
+    border: 1px solid rgba(19,19,19,.2); background: rgba(255,255,255,.55); border-radius: 100vw;
+    line-height: 0; padding: .22rem; cursor: pointer; opacity: .7;
+    transition: transform .15s, opacity .15s, background .15s;
   }
-  .ndt-react:hover { transform: scale(1.12); filter: none; opacity: 1; }
-  .ndt-react.is-on { filter: none; opacity: 1; border-color: #a62027; background: #fff; transform: scale(1.1); }
+  .ndt-react img { width: 1.55rem; height: 1.55rem; filter: url(#ndt-sticker) saturate(.85); }
+  .ndt-react:not(.is-on) img { filter: url(#ndt-sticker) grayscale(.55) saturate(.8); }
+  .ndt-react:hover { transform: scale(1.15) rotate(-4deg); opacity: 1; }
+  .ndt-react.is-on { opacity: 1; border-color: #a62027; background: #fff; transform: scale(1.12) rotate(-3deg); }
+  .ndt-sticker { display: inline-flex; align-items: center; gap: .3rem; margin-top: .3rem; font-size: .95rem; opacity: .85; }
+  .ndt-sticker img { width: 2rem; height: 2rem; filter: url(#ndt-sticker); transform: rotate(-6deg); animation: ndt-stick .5s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes ndt-stick { from { transform: scale(.3) rotate(-30deg); opacity: 0; } to { transform: scale(1) rotate(-6deg); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .ndt-sticker img { animation: none; } }
   .ndt-react:disabled { cursor: wait; }
   .ndt-note { font-family: 'Covered By Your Grace', cursive; font-size: .95rem; color: #1b1b1b; opacity: .6; margin: .2rem 0 .4rem; }
   .ndt-tab.has-new::after { content: ""; display: inline-block; width: .45rem; height: .45rem; border-radius: 50%; background: #a62027; margin-left: .35rem; vertical-align: middle; }
@@ -188,7 +194,7 @@
     .ndt-status, .ndt-hint { max-width: none; }
     .ndt-scroll { max-height: min(50svh, 24rem); }
     .ndt-reacts { gap: .25rem; }
-    .ndt-react { font-size: .95rem; padding: .25rem .5rem; }
+    .ndt-react img { width: 1.4rem; height: 1.4rem; }
     .ndt-letter.is-me { margin-left: .75rem; }
     .ndt-letter.is-santa { margin-right: .5rem; }
     .ndt-thanks { top: 7.5rem; padding: 0 1rem; }
@@ -264,6 +270,12 @@
       <feComposite in="ga" in2="d" operator="in" result="grain"/>
       <feMerge><feMergeNode in="d"/><feMergeNode in="grain"/></feMerge>
     </filter>
+    <filter id="ndt-sticker" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="5" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.7 0.55" result="ga"/>
+      <feComposite in="ga" in2="SourceGraphic" operator="in" result="grain"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="grain"/></feMerge>
+    </filter>
     <filter id="ndt-fluff" x="-10%" y="-20%" width="120%" height="140%">
       <feTurbulence type="fractalNoise" baseFrequency="0.18" numOctaves="2" seed="11" result="n"/>
       <feDisplacementMap in="SourceGraphic" in2="n" scale="6" xChannelSelector="R" yChannelSelector="G"/>
@@ -320,10 +332,8 @@
               <p class="form_label">Their wish</p>
               <p class="ndt-quote" id="g-wish"></p>
               <p class="form_label">Letters</p>
+              <p class="ndt-note">Santas don't write back. Answer their letters with a sticker, they'll see it (but not who sent it).</p>
               <div id="g-chat" class="ndt-letters"></div>
-              <textarea placeholder="Write to them as their Secret Santa..." maxlength="3000" id="g-msg" class="form_input is-text-area w-input"></textarea>
-              <p class="ndt-note">They won't know it's you. They can react, but can't reply.</p>
-              <button type="button" class="button is-form w-button" id="send-g">Send as Secret Santa</button>
             </div>
 
             <!-- Your own (anonymous) Santa: your letters (seen or not) + their notes (react only) -->
@@ -509,26 +519,27 @@
     rejected: "Sorry, your registration wasn't approved this time. Talk to the NDT team if you think this is a mistake.",
   };
 
-  const REACTIONS = ['❤️', '😂', '🥹', '🎁', '🙏'];
+  // Christmas stickers (Fluent Emoji, MIT) — the only way a Santa can answer
+  const STICKERS = { santa: 'Santa', tree: 'Christmas tree', gift: 'Gift', snowman: 'Snowman', heart: 'Love', cookie: 'Cookie', star: 'Wow', bell: 'Jingle' };
+  const stickerImg = (k) => `<img src="assets/reactions/${k}.svg" alt="${esc(STICKERS[k] || k)}" width="32" height="32"/>`;
 
-  // As Santa: their letters + your anonymous notes (with their reaction)
+  // As Santa: their letters, each with a row of stickers to react with (no writing back)
   function renderGifteeChat(el, chat, first) {
-    el.innerHTML = chat && chat.length ? chat.map((m) => m.from === 'me'
-      ? `<div class="ndt-letter is-me"><span class="ndt-who">You, as their Secret Santa</span>${esc(m.text)}` +
-        `<small>${esc(fmtDate(m.at))}${m.reaction ? ` · ${esc(first)} reacted ${esc(m.reaction)}` : ''}</small></div>`
-      : `<div class="ndt-letter"><span class="ndt-who">From ${esc(first)}</span>${esc(m.text)}<small>${esc(fmtDate(m.at))}</small></div>`
-    ).join('') : `<p class="ndt-empty">No letters yet. Say hi to them, they won't know it's you!</p>`;
+    el.innerHTML = chat && chat.length ? chat.map((m) =>
+      `<div class="ndt-letter"><span class="ndt-who">From ${esc(first)}</span>${esc(m.text)}<small>${esc(fmtDate(m.at))}</small>` +
+      `<div class="ndt-reacts" role="group" aria-label="React with a sticker">` +
+      Object.keys(STICKERS).map((k) => `<button type="button" class="ndt-react${m.reaction === k ? ' is-on' : ''}" data-id="${esc(m.id)}" data-emoji="${k}" aria-pressed="${m.reaction === k}" title="${esc(STICKERS[k])}">${stickerImg(k)}</button>`).join('') +
+      `</div></div>`
+    ).join('') : `<p class="ndt-empty">No letters from ${esc(first)} yet.</p>`;
   }
 
-  // As giftee: your letters (seen or not) + your Santa's notes (react only, no replies)
+  // As giftee: your letters, whether your Santa has seen them, and the sticker they answered with
   function renderSantaChat(el, chat) {
-    el.innerHTML = chat && chat.length ? chat.map((m) => m.from === 'me'
-      ? `<div class="ndt-letter is-me"><span class="ndt-who">You</span>${esc(m.text)}` +
-        `<small>${esc(fmtDate(m.at))} · ${m.seen ? '<span class="is-seen">✓✓ Seen by your Santa</span>' : '✓ Sent'}</small></div>`
-      : `<div class="ndt-letter is-santa"><span class="ndt-who">From your Secret Santa 🎅</span>${esc(m.text)}<small>${esc(fmtDate(m.at))}</small>` +
-        `<div class="ndt-reacts" role="group" aria-label="React to this note">` +
-        REACTIONS.map((e) => `<button type="button" class="ndt-react${m.reaction === e ? ' is-on' : ''}" data-id="${esc(m.id)}" data-emoji="${e}" aria-pressed="${m.reaction === e}" title="React ${e}">${e}</button>`).join('') +
-        `</div></div>`
+    el.innerHTML = chat && chat.length ? chat.map((m) =>
+      `<div class="ndt-letter is-me"><span class="ndt-who">You</span>${esc(m.text)}` +
+      `<small>${esc(fmtDate(m.at))} · ${m.seen ? '<span class="is-seen">✓✓ Seen by your Santa</span>' : '✓ Sent'}</small>` +
+      (m.reaction && STICKERS[m.reaction] ? `<span class="ndt-sticker">${stickerImg(m.reaction)} your Santa reacted</span>` : '') +
+      `</div>`
     ).join('') : `<p class="ndt-empty">You have not written to your Santa yet.</p>`;
   }
 
@@ -536,7 +547,7 @@
   const activeTab = () => document.querySelector('.ndt-tab.is-active')?.dataset.tab;
   const newCount = (tab) => tab === 'giftee'
     ? (me?.chatWithGiftee || []).filter((m) => m.from === 'them').length
-    : (me?.chatWithSanta || []).filter((m) => m.from === 'santa').length;
+    : (me?.chatWithSanta || []).filter((m) => m.reaction).length;
   function markRead(tab) { store.set('ndt-read-' + tab, String(newCount(tab))); }
   function updateDots() {
     ['giftee', 'santa'].forEach((tab) => {
@@ -594,7 +605,7 @@
   function logout() {
     store.del('ndt-session'); store.del('ndt-user');
     me = null; editing = false;
-    q('#field').value = ''; q('#msg').value = ''; q('#g-msg').value = ''; seenPosted = -1;
+    q('#field').value = ''; q('#msg').value = ''; seenPosted = -1;
     showError(''); render();
   }
   q('#logout').onclick = logout;
@@ -729,14 +740,13 @@
     };
   }
   sender('#send-msg', '#msg', 'santa', 'Send letter');          // to your own (anonymous) Santa
-  sender('#send-g', '#g-msg', 'giftee', 'Send as Secret Santa'); // to the person you gift, anonymously
 
-  // React to a note from your Santa (tap again to remove). No replies.
-  q('#s-chat').addEventListener('click', async (e) => {
+  // As Santa: react to your giftee's letter with a sticker (tap again to remove). No words.
+  q('#g-chat').addEventListener('click', async (e) => {
     const b = e.target.closest('.ndt-react');
     if (!b) return;
     const emoji = b.classList.contains('is-on') ? '' : b.dataset.emoji;
-    q('#s-chat').querySelectorAll(`.ndt-react[data-id="${CSS.escape(b.dataset.id)}"]`).forEach((x) => {
+    q('#g-chat').querySelectorAll(`.ndt-react[data-id="${CSS.escape(b.dataset.id)}"]`).forEach((x) => {
       x.disabled = true; x.classList.toggle('is-on', x === b && !!emoji);
     });
     try { await api('POST', '/react', { id: b.dataset.id, emoji }); } catch (err) {
